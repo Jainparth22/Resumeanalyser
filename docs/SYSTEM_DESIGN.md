@@ -10,7 +10,7 @@ client ─► HF proxy ─► Gradio queue (max 20, concurrency 2)
                                                                       ├─ chunked BGE embeddings
                                                                       ├─ Tier 1 taxonomy (FlashText, in-memory)
                                                                       ├─ Tier 2 KeyBERT + RapidFuzz
-                                                                      └─ quality heuristics
+                                                                      └─ quality heuristics (advice only)
 ```
 Stateless, single process, CPU-only, models loaded once at startup. Fine for a free Space (2 vCPU / 16 GB).
 
@@ -28,7 +28,8 @@ Stateless, single process, CPU-only, models loaded once at startup. Fine for a f
 | Privacy | **[next]** | Resumes are PII. Don't log inputs, state retention in README (currently: none stored), offer a self-host path, optionally redact emails/phones before processing |
 | Async / batch API | **[later]** | `POST /jobs` → job id → poll/webhook, with a worker pool, for bulk scoring without holding connections |
 | Auth & quotas | **[later]** | Optional API keys with per-key quotas so power users don't share the anonymous bucket |
-| Deployment | **[later]** | Docker image, GitHub Actions: run `pytest` on PR, auto-push to the Space on `main`, pin model revisions |
+| CI | **[done]** | GitHub Actions: unit tests, and a run of the real app checked through its API |
+| Deployment | **[later]** | Docker image, auto-push to the Space on `main`, pin model revisions. The Space is updated by hand today |
 | Resilience | **[later]** | Health endpoint, graceful degradation: if KeyBERT fails, return Tier 1 only (already partly true: failures return no keyphrases) |
 | Scaling | **[later]** | Embeddings are the hot path: batch concurrent requests, ONNX/quantized model (2-4× faster on CPU), or move inference to a GPU endpoint |
 

@@ -1,0 +1,41 @@
+name: CI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    # Fast checks without any ML model.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install "pytest>=8" numpy scipy rapidfuzz==3.14.5 flashtext==2.7
+      - run: python -m pytest -q
+      - run: python eval/run_eval.py
+
+  app:
+    # Installs everything, downloads the models, starts the app and calls its API.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      GRADIO_ANALYTICS_ENABLED: "False"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements.txt
+      - name: Start the app and check its behaviour
+        run: |
+          python app.py > app.log 2>&1 &
+          for i in $(seq 1 120); do curl -fs http://127.0.0.1:7860/ > /dev/null && break; sleep 5; done
+          python eval/smoke_live.py http://127.0.0.1:7860
+      - if: failure()
+        run: tail -50 app.log

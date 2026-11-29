@@ -16,6 +16,22 @@ class RateLimitExceeded(Exception):
         super().__init__(f"Rate limit exceeded. Retry in {retry_after:.0f}s.")
 
 
+class CombinedRateLimiter:
+    """A per-client limit plus a limit on everyone together.
+
+    The client key comes from a request header that a caller may be able to set,
+    so changing it must not give unlimited capacity.
+    """
+
+    def __init__(self, per_client, total):
+        self.per_client = per_client
+        self.total = total
+
+    def check(self, key):
+        self.per_client.check(key)
+        self.total.check("everyone")
+
+
 class SlidingWindowRateLimiter:
     """Allow at most `max_requests` per `window_seconds` for each key."""
 

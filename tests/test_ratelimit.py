@@ -1,6 +1,6 @@
 import pytest
 
-from resume_analyser.ratelimit import RateLimitExceeded, SlidingWindowRateLimiter
+from resume_analyser.ratelimit import CombinedRateLimiter, RateLimitExceeded, SlidingWindowRateLimiter
 
 
 class FakeClock:
@@ -41,3 +41,13 @@ def test_memory_is_bounded():
 def test_invalid_config():
     with pytest.raises(ValueError):
         SlidingWindowRateLimiter(max_requests=0)
+
+
+def test_changing_the_client_key_does_not_bypass_the_total_limit():
+    clock = FakeClock()
+    limiter = CombinedRateLimiter(
+        SlidingWindowRateLimiter(1, 60, clock=clock), SlidingWindowRateLimiter(3, 60, clock=clock))
+    for i in range(3):
+        limiter.check(f"spoofed-{i}")
+    with pytest.raises(RateLimitExceeded):
+        limiter.check("spoofed-new")

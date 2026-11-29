@@ -31,6 +31,9 @@ from resume_analyser.scoring import (  # noqa: E402
 
 CACHE = os.path.join(HERE, "features.json")
 RIDGE_LAMBDA = 1.0
+# Resume writing quality is left out: it barely tracks fit, and its fitted weight was
+# negative, so better writing lowered the match score.
+SCORED_FEATURES = ("cosine", "coverage", "req_coverage")
 
 
 def load_pairs():
@@ -137,6 +140,7 @@ def main():
         "legacy blend (hand weights)": [legacy.score(r["features"]) for r in rows],
         "learned: cosine+coverage+quality (CV)": cv_predictions(rows, ("cosine", "coverage", "quality")),
         "learned: all four features (CV)": cv_predictions(rows, FEATURE_NAMES),
+        "learned: without quality (CV, in use)": cv_predictions(rows, SCORED_FEATURES),
     }
 
     print(f"\n{len(rows)} labelled pairs | embed={data['embed_model']} | reranker={data['reranker_model']}\n")
@@ -146,17 +150,17 @@ def main():
         print(f"{name:<48}{spearman(scores, ratings):>10.3f}{pairwise_accuracy(scores, ratings):>14.3f}")
 
     if args.fit:
-        X = feature_matrix(rows, FEATURE_NAMES)
+        X = feature_matrix(rows, SCORED_FEATURES)
         y = np.array(ratings, dtype=float)
         b0, coef = fit_ridge(X, y)
         meta = {
             "trained_on": f"{len(rows)} author-labelled pairs",
             "ridge_lambda": RIDGE_LAMBDA,
-            "cv_spearman": round(spearman(candidates["learned: all four features (CV)"], ratings), 4),
+            "cv_spearman": round(spearman(candidates["learned: without quality (CV, in use)"], ratings), 4),
             "embed_model": data["embed_model"],
             "reranker_model": data["reranker_model"],
         }
-        scorer = LinearScorer(b0, dict(zip(FEATURE_NAMES, coef)), meta)
+        scorer = LinearScorer(b0, dict(zip(SCORED_FEATURES, coef)), meta)
         with open(WEIGHTS_PATH, "w", encoding="utf-8") as f:
             json.dump(scorer.to_dict(), f, indent=2)
         print(f"\nwrote {WEIGHTS_PATH}")

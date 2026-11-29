@@ -11,6 +11,7 @@ from sentence_transformers import CrossEncoder, SentenceTransformer, util
 
 from . import __version__
 from .matcher import match_requirements
+from .negation import strip_negated
 from .quality import resume_quality_signals
 from .scoring import calibrate_cosine, load_scorer
 from .segmentation import split_bullets, split_requirements
@@ -156,6 +157,8 @@ class Engine:
     # ---- features + final result -----------------------------------------
     def compute(self, resume_text, job_description):
         """All model work. Returns (features, details); features feed the scorer."""
+        original_resume = resume_text
+        resume_text = strip_negated(resume_text)  # "no experience with X" must not count as X
         cosine = float(np.dot(self.embed_long(resume_text), self.embed_long(job_description, is_query=True)))
 
         tax = self.taxonomy
@@ -174,7 +177,7 @@ class Engine:
         coverage = (len(matched_confirmed) + len(t2_matched)) / total if total else 1.0
 
         matches, req_coverage = self.requirement_matches(resume_text, job_description)
-        quality = resume_quality_signals(resume_text)
+        quality = resume_quality_signals(original_resume)
 
         features = {
             "cosine": cosine,

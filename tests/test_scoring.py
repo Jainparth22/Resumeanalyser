@@ -43,7 +43,8 @@ def test_shipped_weights_file_is_valid_and_sane():
     """Guards the committed resume_analyser/weights.json against corruption."""
     scorer = load_scorer()
     assert scorer.name == "learned"
-    assert set(scorer.coef) == {"cosine", "coverage", "req_coverage", "quality"}
+    assert set(scorer.coef) == {"cosine", "coverage", "req_coverage"}  # writing quality is not scored
+    assert all(weight > 0 for weight in scorer.coef.values())
     strong = {"cosine": 0.85, "coverage": 1.0, "req_coverage": 0.8, "quality": 0.5}
     weak = {"cosine": 0.45, "coverage": 0.0, "req_coverage": 0.05, "quality": 0.5}
     assert scorer.score(strong) > scorer.score(weak)

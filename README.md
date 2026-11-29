@@ -32,7 +32,7 @@ Originally built for the Hugging Face x IITM workshop and now maintained as an o
 resume ─┐                           ┌─ semantic similarity (BGE, chunked) ──────────┐
         ├─► analyze() ─► features ──┼─ skill coverage (taxonomy + KeyBERT) ─────────┼─► scorer ─► 0-100
 JD ─────┘        │                  ├─ requirement coverage (retrieve → rerank) ────┤
-                 │                  └─ resume quality heuristics ───────────────────┘
+                 │                  └─ resume quality heuristics (advice only) ─────┘
                  └─► per-requirement evidence: the resume line that backs each JD requirement
 ```
 
@@ -43,7 +43,7 @@ JD ─────┘        │                  ├─ requirement coverage (r
 | Tier 1 (precision) | FlashText matching against 3,333 skills from the [MIND Tech Ontology](https://github.com/MIND-TechAI/MIND-tech-ontology) (MIT), with synonym handling and implied skills (Next.js → React → JavaScript). Ambiguous aliases (`go`, `do`, `ai`, `art`, ...) are filtered to avoid false positives |
 | Tier 2 (recall) | KeyBERT keyphrases for anything the taxonomy doesn't know, matched with RapidFuzz + embedding similarity (threshold 0.70; BGE cosines are compressed, the original 0.55 matched everything) and clearly labelled *unverified* |
 | Quality | Action verbs, quantified achievements (real metrics, not years/phone numbers), section presence |
-| Scorer | Blends the four features. Hand-weighted by default; learned weights are used automatically if `resume_analyser/weights.json` exists (see [eval/](eval/README.md)) |
+| Scorer | Blends semantic similarity, skill coverage and requirement coverage using the weights in `resume_analyser/weights.json` (see [eval/](eval/README.md)). Writing quality is reported as advice only. Without that file a hand-weighted blend is used |
 
 ## Evaluation
 
@@ -57,9 +57,10 @@ JD ─────┘        │                  ├─ requirement coverage (r
 | Taxonomy + keyword coverage only | 0.887 | 0.938 |
 | Hand-weighted blend (previous default) | 0.874 | 0.932 |
 | Learned, no requirement feature (CV) | 0.908 | 0.952 |
-| **Learned, all features (CV), current default** | **0.909** | **0.954** |
+| Learned, all four features (CV) | 0.909 | 0.954 |
+| **Learned, without resume quality (CV), current default** | **0.904** | **0.950** |
 
-**How much weight to give this:** the labels are first-pass ratings written by the project author's AI assistant, not independent human judgement, and the pairs are easy (clearly different role families). The differences between the top rows are small and well inside what 54 pairs can distinguish. What the table does support: the quality score is a poor predictor of fit (so the learned weights drop it), and every content-based signal lands in a similar band; a bug-fix to Tier 2 (see below) moved keyword coverage from 0.66 to 0.89. What it does not support: any claim of production-grade accuracy. The main value of the requirement matcher is the per-requirement **evidence**, not the headline score. Reproduce with `python eval/run_eval.py`; details and caveats in [eval/README.md](eval/README.md).
+**How much weight to give this:** the labels are first-pass ratings written by the project author's AI assistant, not independent human judgement, and the pairs are easy (clearly different role families). The differences between the top rows are small and well inside what 54 pairs can distinguish. What the table does support: the quality score is a poor predictor of fit (so it is not part of the match score; its fitted weight was negative, which meant better writing lowered the score), and every content-based signal lands in a similar band; a bug-fix to Tier 2 (see below) moved keyword coverage from 0.66 to 0.89. What it does not support: any claim of production-grade accuracy. The main value of the requirement matcher is the per-requirement **evidence**, not the headline score. Reproduce with `python eval/run_eval.py`; details and caveats in [eval/README.md](eval/README.md).
 
 ## Use it
 
@@ -100,6 +101,7 @@ pip install -r requirements-dev.txt
 python app.py          # http://127.0.0.1:7860
 pytest                 # model-free unit tests, runs in <1s
 python eval/run_eval.py   # ablation on the labelled pairs
+python eval/smoke_live.py http://127.0.0.1:7860   # checks a running app
 ```
 
 ### 5. Reuse the core library
@@ -121,11 +123,14 @@ Default limits: **10 requests / 60 s per client**, **20,000 characters** per fie
 |---|---|---|
 | `RATE_LIMIT_REQUESTS` | `10` | Requests allowed per window per client |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60` | Window length |
+| `GLOBAL_RATE_LIMIT_REQUESTS` | `60` | Requests allowed per window from everyone together |
 | `MAX_INPUT_CHARS` | `20000` | Max characters per input field |
 | `EMBED_MODEL_NAME` | `BAAI/bge-small-en-v1.5` | Bi-encoder for similarity and retrieval |
 | `RERANKER_MODEL_NAME` | `cross-encoder/stsb-distilroberta-base` | Cross-encoder that scores requirement/evidence pairs |
 
 ## Known limitations
+- Skills are matched by name. "No experience with X" and similar phrases are ignored, but other negations slip through, and some ordinary words are read as skills ("express", "spring", "rust").
+- The client for rate limiting is taken from a request header, which can be faked; the total limit is the backstop.
 - Scores are heuristic. See *Evaluation* for how they were checked and how small and author-labelled that check is.
 - Tier 2 keyphrases are unverified hints. Their similarity threshold (0.70) was chosen on the same small eval set, so it may not transfer.
 - Requirement/evidence thresholds (met ≥ 0.45, partial ≥ 0.2) were set by inspecting a handful of pairs, not tuned.

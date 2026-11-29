@@ -9,7 +9,7 @@ import os
 import gradio as gr
 
 from resume_analyser.engine import Engine
-from resume_analyser.ratelimit import RateLimitExceeded, SlidingWindowRateLimiter
+from resume_analyser.ratelimit import CombinedRateLimiter, RateLimitExceeded, SlidingWindowRateLimiter
 
 # -------------------------------
 # Configuration (override with Space "Variables" / environment variables)
@@ -17,10 +17,14 @@ from resume_analyser.ratelimit import RateLimitExceeded, SlidingWindowRateLimite
 MAX_INPUT_CHARS = int(os.getenv("MAX_INPUT_CHARS", "20000"))
 RATE_LIMIT_REQUESTS = int(os.getenv("RATE_LIMIT_REQUESTS", "10"))
 RATE_LIMIT_WINDOW_SECONDS = float(os.getenv("RATE_LIMIT_WINDOW_SECONDS", "60"))
+GLOBAL_RATE_LIMIT_REQUESTS = int(os.getenv("GLOBAL_RATE_LIMIT_REQUESTS", "60"))
 
 # Models load once at startup (see resume_analyser/engine.py)
 engine = Engine()
-rate_limiter = SlidingWindowRateLimiter(RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS)
+rate_limiter = CombinedRateLimiter(
+    SlidingWindowRateLimiter(RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS),
+    SlidingWindowRateLimiter(GLOBAL_RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS),
+)
 
 
 def format_report(r):
@@ -39,7 +43,8 @@ def format_report(r):
     ) or "None detected"
     return f"""
 1. OVERALL MATCH SCORE
-{s['overall']}%  (semantic {s['semantic']}% . skill coverage {s['coverage']}% . requirement coverage {s['requirement_coverage']}% . resume quality {s['quality']}%)
+{s['overall']}%  (semantic {s['semantic']}% . skill coverage {s['coverage']}% . requirement coverage {s['requirement_coverage']}% )
+Resume writing signals: {s['quality']}% (shown for advice, not part of the match score)
 
 2. JOB REQUIREMENTS -- EVIDENCE FROM YOUR RESUME (cross-encoder)
 {req_lines}
@@ -89,7 +94,7 @@ def handle_request(resume_text, job_description, request: gr.Request = None):
         rate_limiter.check(client_key(request))
     except RateLimitExceeded as e:
         raise gr.Error(
-            f"Rate limit exceeded ({RATE_LIMIT_REQUESTS} requests / {int(RATE_LIMIT_WINDOW_SECONDS)}s). "
+            "Rate limit exceeded. "
             f"Try again in {e.retry_after:.0f}s."
         )
     result = engine.analyze(resume_text, job_description)

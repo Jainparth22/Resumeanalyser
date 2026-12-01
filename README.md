@@ -52,6 +52,8 @@ JD ─────┘        │                  ├─ requirement coverage (r
 | Scorer | Spearman | Pairwise acc. |
 |---|---|---|
 | Resume quality only (sanity check, should be weak) | 0.276 | 0.618 |
+| No model: TF-IDF cosine | 0.810 | 0.894 |
+| No model: share of the JD's words found in the resume | 0.826 | 0.899 |
 | Raw cosine similarity only | 0.876 | 0.929 |
 | Requirement coverage only (retrieve → rerank) | 0.872 | 0.927 |
 | Taxonomy + keyword coverage only | 0.887 | 0.938 |
@@ -60,7 +62,7 @@ JD ─────┘        │                  ├─ requirement coverage (r
 | Learned, all four features (CV) | 0.909 | 0.954 |
 | **Learned, without resume quality (CV), current default** | **0.904** | **0.950** |
 
-**How much weight to give this:** the labels are first-pass ratings written by the project author's AI assistant, not independent human judgement, and the pairs are easy (clearly different role families). The differences between the top rows are small and well inside what 54 pairs can distinguish. What the table does support: the quality score is a poor predictor of fit (so it is not part of the match score; its fitted weight was negative, which meant better writing lowered the score), and every content-based signal lands in a similar band; a bug-fix to Tier 2 (see below) moved keyword coverage from 0.66 to 0.89. What it does not support: any claim of production-grade accuracy. The main value of the requirement matcher is the per-requirement **evidence**, not the headline score. Reproduce with `python eval/run_eval.py`; details and caveats in [eval/README.md](eval/README.md).
+**How much weight to give this:** the labels are first-pass ratings written by the project author's AI assistant, not independent human judgement, and the pairs are easy (clearly different role families). The differences between the top rows are small and well inside what 54 pairs can distinguish. What the table does support: the quality score is a poor predictor of fit (so it is not part of the match score; its fitted weight was negative, which meant better writing lowered the score), and every content-based signal lands in a similar band; a bug-fix to Tier 2 (see below) moved keyword coverage from 0.66 to 0.89. Plain word counting already reaches 0.83, so most of the score on this set comes from the role families using different vocabulary; the neural pipeline adds about 0.08. What it does not support: any claim of production-grade accuracy. The main value of the requirement matcher is the per-requirement **evidence**, not the headline score. Reproduce with `python eval/run_eval.py`; details and caveats in [eval/README.md](eval/README.md).
 
 ## Use it
 

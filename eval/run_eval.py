@@ -102,6 +102,24 @@ def cv_predictions(rows, names):
     return pred
 
 
+def word_baselines():
+    """Scores that use no neural model: what the system has to beat."""
+    from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+
+    resumes, jds, labels = load_pairs()
+    documents = list(resumes.values()) + list(jds.values())
+    words = CountVectorizer(stop_words="english", binary=True).fit(documents)
+    tfidf = TfidfVectorizer(stop_words="english", sublinear_tf=True).fit(documents)
+    shared, cosine = [], []
+    for row in labels:
+        pair = [resumes[row["resume_id"]], jds[row["jd_id"]]]
+        resume, jd = words.transform(pair)
+        shared.append(float(resume.multiply(jd).sum() / jd.sum()))
+        resume, jd = tfidf.transform(pair)
+        cosine.append(float(resume.multiply(jd).sum()))
+    return {"no model: share of JD words in the resume": shared, "no model: TF-IDF cosine": cosine}
+
+
 # ---- metrics -----------------------------------------------------------------
 def spearman(scores, ratings):
     value = spearmanr(scores, ratings).statistic
@@ -133,6 +151,7 @@ def main():
     legacy = LegacyScorer()
 
     candidates = {
+        **word_baselines(),
         "cosine only (raw)": [r["features"]["cosine"] for r in rows],
         "taxonomy+keyword coverage only": [r["features"]["coverage"] for r in rows],
         "cross-encoder requirement coverage only": [r["features"]["req_coverage"] for r in rows],
